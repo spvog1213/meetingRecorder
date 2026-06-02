@@ -7,11 +7,9 @@ API 키는 사용자의 브라우저 localStorage에 저장되며, 서버나 소
 
 ```
 meeting-recorder/
-├── public/
-│   ├── index.html
-│   ├── style.css
-│   └── app.js           ← Gemini API 직접 호출
-├── worker/              ← 이전 Worker 프록시 코드
+├── index.html
+├── style.css
+└── app.js           ← Gemini API 직접 호출
 └── README.md
 ```
 
@@ -19,14 +17,9 @@ meeting-recorder/
 
 ### 프론트엔드 배포
 
-`public/` 폴더를 원하는 곳에 배포하세요.
-
-**Cloudflare Pages로 한 번에 배포하기 (권장):**
-```bash
-npx wrangler pages deploy public --project-name meeting-recorder-front
 ```
-
-또는 Nginx, Apache, GitHub Pages, Vercel 등 정적 파일 호스팅 어디서든 가능합니다.
+https://github.com/spvog1213/meetingRecorder.git
+```
 
 ## 사용 방법
 
@@ -37,7 +30,7 @@ npx wrangler pages deploy public --project-name meeting-recorder-front
 
 ## 로컬 개발
 
-`public/index.html`을 브라우저에서 열거나, 정적 파일 서버로 `public/` 폴더를 실행하면 됩니다.
+`index.html`을 브라우저에서 실행하면 됩니다.
 
 ## 보안
 
