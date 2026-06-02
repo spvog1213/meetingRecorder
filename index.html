@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>회의 기록기</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="header">
+        <div class="header-inner">
+          <div class="logo">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+              <line x1="12" x2="12" y1="19" y2="22"/>
+            </svg>
+            회의 기록기
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-ghost btn-key" id="apiKeyBtn" onclick="openApiKeyDialog()" aria-label="Gemini API 키 설정" title="API 키 설정">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7"/></svg>
+            </button>
+            <span class="badge" id="statusBadge">대기 중</span>
+          </div>
+        </div>
+      </header>
+
+      <main class="main">
+        <!-- 녹음 패널 -->
+        <section class="card" aria-labelledby="recordTitle">
+          <div class="card-header">
+            <h2 id="recordTitle" class="card-title">음성 인식</h2>
+            <div class="controls">
+              <span class="timer" id="timer" aria-live="polite">00:00</span>
+              <button class="btn btn-record" id="startBtn" onclick="startRecording()" aria-label="녹음 시작">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>
+                녹음 시작
+              </button>
+              <button class="btn btn-stop" id="stopBtn" onclick="stopRecording()" disabled aria-label="녹음 중지">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+                중지
+              </button>
+              <button class="btn btn-ghost" id="clearBtn" onclick="clearAll()" aria-label="전체 초기화" title="초기화">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="transcript-box" id="transcriptBox" role="log" aria-live="polite" aria-label="음성 인식 결과">
+            <p class="placeholder">녹음 시작 버튼을 눌러 회의를 시작하세요</p>
+          </div>
+          <div class="card-footer">
+            <span class="char-count" id="charCount">0자</span>
+          </div>
+        </section>
+
+        <!-- 요약 패널 -->
+        <section class="card" aria-labelledby="summaryTitle">
+          <div class="card-header">
+            <h2 id="summaryTitle" class="card-title">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z"/><path d="M17 4a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2"/></svg>
+              AI 요약
+            </h2>
+            <div class="controls">
+              <button class="btn btn-summarize" id="summarizeBtn" onclick="summarize()" disabled>
+                요약하기
+              </button>
+              <button class="btn btn-ghost" id="copyBtn" onclick="copySummary()" disabled aria-label="요약 복사" title="복사">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="summary-box" id="summaryBox" role="region" aria-label="AI 요약 결과" aria-live="polite">
+            <p class="placeholder">녹음 후 요약하기 버튼을 누르면 Gemini가 내용을 정리합니다</p>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="dialog-backdrop hidden" id="apiKeyDialog" role="dialog" aria-modal="true" aria-labelledby="apiKeyTitle">
+      <div class="dialog">
+        <div class="dialog-header">
+          <h2 id="apiKeyTitle" class="dialog-title">Gemini API 키</h2>
+          <button class="btn btn-ghost" onclick="closeApiKeyDialog()" aria-label="닫기" title="닫기">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <p class="dialog-copy">입력한 키는 이 브라우저의 localStorage에만 저장됩니다.</p>
+        <label class="input-label" for="apiKeyInput">API 키</label>
+        <input class="key-input" id="apiKeyInput" type="password" autocomplete="off" placeholder="AIza..." />
+        <div class="dialog-actions">
+          <button class="btn btn-ghost" onclick="clearApiKey()">삭제</button>
+          <button class="btn btn-summarize" onclick="saveApiKey()">저장</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
