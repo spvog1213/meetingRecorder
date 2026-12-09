@@ -192,6 +192,98 @@ html, body {
   text-align: center;
 }
 
+.speaker-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.speaker-label {
+  flex: 0 0 auto;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.participant-list {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.participant-chip {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  height: 32px;
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-primary);
+  overflow: hidden;
+}
+
+.participant-chip.active {
+  border-color: var(--accent);
+  background: var(--accent-light);
+  color: var(--accent);
+}
+
+.participant-name,
+.participant-action {
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.participant-name {
+  min-width: 54px;
+  max-width: 150px;
+  padding: 0 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.participant-action {
+  width: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-left: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.participant-name:hover,
+.participant-action:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.participant-edit-input {
+  width: 120px;
+  height: 30px;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  padding: 0 10px;
+  outline: none;
+}
+
+.btn-add-participant {
+  flex: 0 0 auto;
+}
+
 /* Buttons */
 .btn {
   display: inline-flex;
@@ -293,6 +385,7 @@ html, body {
 }
 
 /* Summary */
+.transcript-box,
 .summary-box {
   white-space: pre-wrap;
 }
@@ -427,4 +520,17 @@ html, body {
   .controls { gap: 4px; }
   .btn { padding: 5px 10px; }
   .timer { display: none; }
+  .speaker-bar {
+    align-items: stretch;
+    flex-wrap: wrap;
+  }
+  .speaker-label {
+    width: 100%;
+  }
+  .participant-list {
+    flex-basis: 100%;
+  }
+  .participant-name {
+    max-width: 120px;
+  }
 }

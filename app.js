@@ -2,35 +2,63 @@
 
 // ── Gemini API 설정 ───────────────────────────────────
 const GEMINI_API_KEY_STORAGE_KEY = 'meetingRecorder.geminiApiKey';
+const PARTICIPANTS_STORAGE_KEY = 'meetingRecorder.participants';
+const CURRENT_SPEAKER_STORAGE_KEY = 'meetingRecorder.currentSpeaker';
 const GEMINI_MODEL = 'gemini-2.5-flash-lite';
+const DEFAULT_PARTICIPANTS = ['참석자 1', '참석자 2', '참석자 3'];
 
 // ── 상태 ──────────────────────────────────────────────
 let recognition = null;
 let finalTranscript = '';
 let interimTranscript = '';
+let utteranceSpeakerNames = {}; // 음성 인식 결과 번호 → 그 발화가 시작될 때의 발화자 이름
+let participants = [];
+let currentSpeakerId = '';
+let editingParticipantId = '';
 let isRecording = false;
 let timerInterval = null;
 let seconds = 0;
 
 // ── DOM 참조 ──────────────────────────────────────────
 const el = {
-  status:       () => document.getElementById('statusBadge'),
-  timer:        () => document.getElementById('timer'),
-  startBtn:     () => document.getElementById('startBtn'),
-  stopBtn:      () => document.getElementById('stopBtn'),
-  clearBtn:     () => document.getElementById('clearBtn'),
-  summarizeBtn: () => document.getElementById('summarizeBtn'),
-  copyBtn:      () => document.getElementById('copyBtn'),
-  apiKeyBtn:    () => document.getElementById('apiKeyBtn'),
-  apiKeyDialog: () => document.getElementById('apiKeyDialog'),
-  apiKeyInput:  () => document.getElementById('apiKeyInput'),
-  transcript:   () => document.getElementById('transcriptBox'),
-  summary:      () => document.getElementById('summaryBox'),
-  charCount:    () => document.getElementById('charCount'),
+  status:               () => document.getElementById('statusBadge'),
+  timer:                () => document.getElementById('timer'),
+  startBtn:             () => document.getElementById('startBtn'),
+  stopBtn:              () => document.getElementById('stopBtn'),
+  clearBtn:             () => document.getElementById('clearBtn'),
+  summarizeBtn:         () => document.getElementById('summarizeBtn'),
+  copyBtn:              () => document.getElementById('copyBtn'),
+  apiKeyBtn:            () => document.getElementById('apiKeyBtn'),
+  apiKeyDialog:         () => document.getElementById('apiKeyDialog'),
+  apiKeyInput:          () => document.getElementById('apiKeyInput'),
+  participantList:      () => document.getElementById('participantList'),
+  addParticipantBtn:    () => document.getElementById('addParticipantBtn'),
+  transcript:           () => document.getElementById('transcriptBox'),
+  summary:              () => document.getElementById('summaryBox'),
+  charCount:            () => document.getElementById('charCount'),
+  closeApiKeyDialogBtn: () => document.getElementById('closeApiKeyDialogBtn'),
+  clearApiKeyBtn:       () => document.getElementById('clearApiKeyBtn'),
+  saveApiKeyBtn:        () => document.getElementById('saveApiKeyBtn'),
 };
 
 document.addEventListener('DOMContentLoaded', () => {
+  loadParticipants();
+  renderParticipants();
   renderApiKeyState();
+
+  el.startBtn()?.addEventListener('click', startRecording);
+  el.stopBtn()?.addEventListener('click', stopRecording);
+  el.clearBtn()?.addEventListener('click', clearAll);
+  el.summarizeBtn()?.addEventListener('click', summarize);
+  el.copyBtn()?.addEventListener('click', copySummary);
+  el.apiKeyBtn()?.addEventListener('click', openApiKeyDialog);
+  el.addParticipantBtn()?.addEventListener('click', addParticipant);
+  el.participantList()?.addEventListener('click', handleParticipantClick);
+  el.participantList()?.addEventListener('keydown', handleParticipantKeydown);
+  el.participantList()?.addEventListener('focusout', handleParticipantFocusout);
+  el.closeApiKeyDialogBtn()?.addEventListener('click', closeApiKeyDialog);
+  el.clearApiKeyBtn()?.addEventListener('click', clearApiKey);
+  el.saveApiKeyBtn()?.addEventListener('click', saveApiKey);
 
   if (!getApiKey()) {
     openApiKeyDialog();
@@ -39,48 +67,61 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // ── Speech Recognition ────────────────────────────────
 function initRecognition() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
     el.transcript().innerHTML =
       '<p style="color:var(--danger);font-size:14px;">⚠️ 이 브라우저는 Web Speech API를 지원하지 않습니다.<br>Chrome 또는 Edge를 사용해 주세요.</p>';
     el.startBtn().disabled = true;
     return null;
   }
 
-  const r = new SR();
-  r.lang = 'ko-KR';
-  r.continuous = true;
-  r.interimResults = true;
-  r.maxAlternatives = 1;
+  const speechRecognition = new SpeechRecognition();
+  speechRecognition.lang = 'ko-KR';
+  speechRecognition.continuous = true;
+  speechRecognition.interimResults = true;
+  speechRecognition.maxAlternatives = 1;
 
-  r.onresult = (e) => {
+  speechRecognition.onstart = () => {
+    utteranceSpeakerNames = {};
+  };
+
+  speechRecognition.onresult = (e) => {
     interimTranscript = '';
     for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (!(i in utteranceSpeakerNames)) {
+        utteranceSpeakerNames[i] = getCurrentSpeakerName();
+      }
+
+      const text = e.results[i][0].transcript.trim();
+      if (!text) continue;
+
+      const line = `[${utteranceSpeakerNames[i]}] ${text}\n`;
       if (e.results[i].isFinal) {
-        finalTranscript += e.results[i][0].transcript + ' ';
+        finalTranscript += line;
       } else {
-        interimTranscript += e.results[i][0].transcript;
+        interimTranscript += line;
       }
     }
     renderTranscript();
   };
 
-  r.onerror = (e) => {
+  speechRecognition.onerror = (e) => {
     if (e.error === 'no-speech' || e.error === 'aborted') return;
     setStatus('오류: ' + e.error, 'error');
   };
 
-  r.onend = () => {
-    if (isRecording) r.start();
+  speechRecognition.onend = () => {
+    if (isRecording) speechRecognition.start();
   };
 
-  return r;
+  return speechRecognition;
 }
 
 function renderTranscript() {
   const box = el.transcript();
-  const text = finalTranscript + (interimTranscript
-    ? `<span class="interim">${interimTranscript}</span>`
+  const interimText = interimTranscript.trim();
+  const text = escapeHtml(finalTranscript) + (interimText
+    ? `<span class="interim">${escapeHtml(interimText)}</span>`
     : '');
   box.innerHTML = text || '<p class="placeholder">녹음 시작 버튼을 눌러 회의를 시작하세요</p>';
   box.scrollTop = box.scrollHeight;
@@ -111,6 +152,220 @@ function setStatus(label, type = '') {
   const badge = el.status();
   badge.textContent = label;
   badge.className = 'badge' + (type ? ' ' + type : '');
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+function loadParticipants() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PARTICIPANTS_STORAGE_KEY) || '[]');
+    participants = Array.isArray(saved)
+      ? saved.map(normalizeParticipant).filter(Boolean)
+      : [];
+  } catch {
+    participants = [];
+  }
+
+  if (participants.length === 0) {
+    participants = DEFAULT_PARTICIPANTS.map((name) => createParticipant(name));
+  }
+
+  const savedSpeaker = localStorage.getItem(CURRENT_SPEAKER_STORAGE_KEY);
+  currentSpeakerId = participants.some((participant) => participant.id === savedSpeaker)
+    ? savedSpeaker
+    : participants.find((participant) => participant.name === savedSpeaker)?.id || participants[0].id;
+}
+
+function saveParticipants() {
+  localStorage.setItem(PARTICIPANTS_STORAGE_KEY, JSON.stringify(participants));
+  localStorage.setItem(CURRENT_SPEAKER_STORAGE_KEY, currentSpeakerId);
+}
+
+function createParticipant(name) {
+  return {
+    id: `participant-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    name,
+  };
+}
+
+function normalizeParticipant(value) {
+  if (typeof value === 'string') {
+    const name = value.trim();
+    return name ? createParticipant(name) : null;
+  }
+
+  if (value && typeof value === 'object') {
+    const name = String(value.name || '').trim();
+    const id = String(value.id || '').trim();
+    return name ? { id: id || createParticipant(name).id, name } : null;
+  }
+
+  return null;
+}
+
+function getCurrentSpeaker() {
+  return participants.find((participant) => participant.id === currentSpeakerId) || participants[0];
+}
+
+function getCurrentSpeakerName() {
+  return getCurrentSpeaker()?.name || '참석자';
+}
+
+function renderParticipants() {
+  const list = el.participantList();
+  if (!list) return;
+
+  list.innerHTML = participants
+    .map((participant) => renderParticipantChip(participant))
+    .join('');
+
+  if (editingParticipantId) {
+    const input = Array.from(list.querySelectorAll('.participant-edit-input'))
+      .find((item) => item.dataset.editId === editingParticipantId);
+    input?.focus();
+    input?.select();
+  }
+}
+
+function renderParticipantChip(participant) {
+  const isActive = participant.id === currentSpeakerId;
+  const isEditing = participant.id === editingParticipantId;
+  const activeClass = isActive ? ' active' : '';
+
+  if (isEditing) {
+    return `<div class="participant-chip${activeClass}" role="listitem" data-participant-id="${escapeHtml(participant.id)}">
+      <input class="participant-edit-input" data-edit-id="${escapeHtml(participant.id)}" value="${escapeHtml(participant.name)}" aria-label="참석자 이름 수정" />
+    </div>`;
+  }
+
+  return `<div class="participant-chip${activeClass}" role="listitem" data-participant-id="${escapeHtml(participant.id)}">
+    <button class="participant-name" type="button" data-action="select" title="${escapeHtml(participant.name)}">${escapeHtml(participant.name)}</button>
+    <button class="participant-action" type="button" data-action="edit" aria-label="${escapeHtml(participant.name)} 이름 수정" title="이름 수정">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+    </button>
+    <button class="participant-action" type="button" data-action="delete" aria-label="${escapeHtml(participant.name)} 삭제" title="삭제">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
+  </div>`;
+}
+
+function setCurrentSpeaker(id) {
+  if (!participants.some((participant) => participant.id === id)) return;
+
+  currentSpeakerId = id;
+  saveParticipants();
+  renderTranscript();
+  renderParticipants();
+}
+
+function addParticipant() {
+  const name = getNextParticipantName();
+  const participant = createParticipant(name);
+
+  participants.push(participant);
+  currentSpeakerId = participant.id;
+  editingParticipantId = participant.id;
+  saveParticipants();
+  renderParticipants();
+  renderTranscript();
+}
+
+function getNextParticipantName() {
+  let number = participants.length + 1;
+  let name = `참석자 ${number}`;
+
+  while (participants.some((participant) => participant.name === name)) {
+    number++;
+    name = `참석자 ${number}`;
+  }
+
+  return name;
+}
+
+function handleParticipantClick(event) {
+  const chip = event.target.closest('[data-participant-id]');
+  if (!chip) return;
+
+  const action = event.target.closest('[data-action]')?.dataset.action || 'select';
+  const id = chip.dataset.participantId;
+
+  if (action === 'edit') {
+    editingParticipantId = id;
+    renderParticipants();
+    return;
+  }
+
+  if (action === 'delete') {
+    removeParticipant(id);
+    return;
+  }
+
+  setCurrentSpeaker(id);
+}
+
+function handleParticipantKeydown(event) {
+  if (!event.target.matches('.participant-edit-input')) return;
+
+  if (event.key === 'Enter') {
+    saveParticipantName(event.target.dataset.editId, event.target.value);
+  }
+
+  if (event.key === 'Escape') {
+    editingParticipantId = '';
+    renderParticipants();
+  }
+}
+
+function handleParticipantFocusout(event) {
+  if (!event.target.matches('.participant-edit-input')) return;
+
+  saveParticipantName(event.target.dataset.editId, event.target.value);
+}
+
+function saveParticipantName(id, value) {
+  const participant = participants.find((item) => item.id === id);
+  if (!participant) return;
+
+  const name = value.trim();
+  if (!name) {
+    editingParticipantId = '';
+    renderParticipants();
+    return;
+  }
+
+  participant.name = name;
+  editingParticipantId = '';
+  saveParticipants();
+  renderParticipants();
+  renderTranscript();
+}
+
+function removeParticipant(id) {
+  if (participants.length <= 1) {
+    alert('참석자는 최소 1명이 필요합니다.');
+    return;
+  }
+
+  participants = participants.filter((participant) => participant.id !== id);
+
+  if (currentSpeakerId === id) {
+    currentSpeakerId = participants[0].id;
+  }
+
+  if (editingParticipantId === id) {
+    editingParticipantId = '';
+  }
+
+  saveParticipants();
+  renderParticipants();
+  renderTranscript();
 }
 
 function getApiKey() {
@@ -162,6 +417,7 @@ function clearApiKey() {
 function buildSummaryPrompt(transcript) {
   return `당신은 회의 내용을 깔끔하게 정리하는 전문가입니다.
 주어진 회의 내용을 다음 형식으로 정리해주세요. 마크다운 없이 일반 텍스트로만 작성하세요:
+회의 내용에는 [참석자 이름] 형식의 발화자 라벨이 포함되어 있습니다. 참석자별 발언과 담당자를 반영해서 정리하세요.
 
 📋 핵심 요약
 (2-3문장으로 회의 전체 내용 요약)
@@ -207,7 +463,7 @@ async function requestGeminiSummary(transcript) {
           },
         ],
         generationConfig: {
-          maxOutputTokens: 1000,
+          maxOutputTokens: 8192,
           temperature: 0.3,
         },
       }),
@@ -232,7 +488,7 @@ async function requestGeminiSummary(transcript) {
   return summary;
 }
 
-// ── 공개 함수 (onclick에서 호출) ───────────────────────
+// ── 녹음/요약 동작 ────────────────────────────────────
 function startRecording() {
   if (!recognition) recognition = initRecognition();
   if (!recognition) return;

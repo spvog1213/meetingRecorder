@@ -22,7 +22,7 @@
             회의 기록기
           </div>
           <div class="header-actions">
-            <button class="btn btn-ghost btn-key" id="apiKeyBtn" onclick="openApiKeyDialog()" aria-label="Gemini API 키 설정" title="API 키 설정">
+            <button class="btn btn-ghost btn-key" id="apiKeyBtn" aria-label="Gemini API 키 설정" title="API 키 설정">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7"/></svg>
             </button>
             <span class="badge" id="statusBadge">대기 중</span>
@@ -37,18 +37,26 @@
             <h2 id="recordTitle" class="card-title">음성 인식</h2>
             <div class="controls">
               <span class="timer" id="timer" aria-live="polite">00:00</span>
-              <button class="btn btn-record" id="startBtn" onclick="startRecording()" aria-label="녹음 시작">
+              <button class="btn btn-record" id="startBtn" aria-label="녹음 시작">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>
                 녹음 시작
               </button>
-              <button class="btn btn-stop" id="stopBtn" onclick="stopRecording()" disabled aria-label="녹음 중지">
+              <button class="btn btn-stop" id="stopBtn" disabled aria-label="녹음 중지">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
                 중지
               </button>
-              <button class="btn btn-ghost" id="clearBtn" onclick="clearAll()" aria-label="전체 초기화" title="초기화">
+              <button class="btn btn-ghost" id="clearBtn" aria-label="전체 초기화" title="초기화">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
               </button>
             </div>
+          </div>
+          <div class="speaker-bar" aria-label="참석자 구분">
+            <span class="speaker-label">현재 발화자</span>
+            <div class="participant-list" id="participantList" role="list" aria-label="참석자 목록"></div>
+            <button class="btn btn-ghost btn-add-participant" id="addParticipantBtn" aria-label="참석자 추가" title="참석자 추가">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+              참석자 추가
+            </button>
           </div>
           <div class="transcript-box" id="transcriptBox" role="log" aria-live="polite" aria-label="음성 인식 결과">
             <p class="placeholder">녹음 시작 버튼을 눌러 회의를 시작하세요</p>
@@ -66,10 +74,10 @@
               AI 요약
             </h2>
             <div class="controls">
-              <button class="btn btn-summarize" id="summarizeBtn" onclick="summarize()" disabled>
+              <button class="btn btn-summarize" id="summarizeBtn" disabled>
                 요약하기
               </button>
-              <button class="btn btn-ghost" id="copyBtn" onclick="copySummary()" disabled aria-label="요약 복사" title="복사">
+              <button class="btn btn-ghost" id="copyBtn" disabled aria-label="요약 복사" title="복사">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
               </button>
             </div>
@@ -85,7 +93,7 @@
       <div class="dialog">
         <div class="dialog-header">
           <h2 id="apiKeyTitle" class="dialog-title">Gemini API 키</h2>
-          <button class="btn btn-ghost" onclick="closeApiKeyDialog()" aria-label="닫기" title="닫기">
+          <button class="btn btn-ghost" id="closeApiKeyDialogBtn" aria-label="닫기" title="닫기">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </div>
@@ -93,8 +101,8 @@
         <label class="input-label" for="apiKeyInput">API 키</label>
         <input class="key-input" id="apiKeyInput" type="password" autocomplete="off" placeholder="AIza..." />
         <div class="dialog-actions">
-          <button class="btn btn-ghost" onclick="clearApiKey()">삭제</button>
-          <button class="btn btn-summarize" onclick="saveApiKey()">저장</button>
+          <button class="btn btn-ghost" id="clearApiKeyBtn">삭제</button>
+          <button class="btn btn-summarize" id="saveApiKeyBtn">저장</button>
         </div>
       </div>
     </div>
