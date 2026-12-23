@@ -1,10 +1,11 @@
 'use strict';
 
-// ── Gemini API 설정 ───────────────────────────────────
-const GEMINI_API_KEY_STORAGE_KEY = 'meetingRecorder.geminiApiKey';
+// ── Claude API 설정 ───────────────────────────────────
+const CLAUDE_API_KEY_STORAGE_KEY = 'meetingRecorder.claudeApiKey';
 const PARTICIPANTS_STORAGE_KEY = 'meetingRecorder.participants';
 const CURRENT_SPEAKER_STORAGE_KEY = 'meetingRecorder.currentSpeaker';
-const GEMINI_MODEL = 'gemini-2.5-flash-lite';
+const CLAUDE_MODEL = 'claude-opus-5-5';
+const ANTHROPIC_SDK_URL = 'https://esm.sh/@anthropic-ai/sdk@1.25.0';
 const DEFAULT_PARTICIPANTS = ['참석자 1', '참석자 2', '참석자 3'];
 
 // ── 상태 ──────────────────────────────────────────────
@@ -369,7 +370,7 @@ function removeParticipant(id) {
 }
 
 function getApiKey() {
-  return localStorage.getItem(GEMINI_API_KEY_STORAGE_KEY) || '';
+  return localStorage.getItem(CLAUDE_API_KEY_STORAGE_KEY) || '';
 }
 
 function renderApiKeyState() {
@@ -399,17 +400,17 @@ function saveApiKey() {
   const key = el.apiKeyInput().value.trim();
 
   if (!key) {
-    alert('Gemini API 키를 입력해 주세요.');
+    alert('Claude API 키를 입력해 주세요.');
     return;
   }
 
-  localStorage.setItem(GEMINI_API_KEY_STORAGE_KEY, key);
+  localStorage.setItem(CLAUDE_API_KEY_STORAGE_KEY, key);
   renderApiKeyState();
   closeApiKeyDialog();
 }
 
 function clearApiKey() {
-  localStorage.removeItem(GEMINI_API_KEY_STORAGE_KEY);
+  localStorage.removeItem(CLAUDE_API_KEY_STORAGE_KEY);
   el.apiKeyInput().value = '';
   renderApiKeyState();
 }
@@ -439,50 +440,53 @@ function buildSummaryPrompt(transcript) {
 ${transcript}`;
 }
 
-async function requestGeminiSummary(transcript) {
+async function requestClaudeSummary(transcript) {
   const apiKey = getApiKey();
 
   if (!apiKey) {
     openApiKeyDialog();
-    throw new Error('Gemini API 키를 먼저 저장해 주세요.');
+    throw new Error('Claude API 키를 먼저 저장해 주세요.');
   }
 
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
-      body: JSON.stringify({
-        contents: [
-          {
-            role: 'user',
-            parts: [{ text: buildSummaryPrompt(transcript) }],
-          },
-        ],
-        generationConfig: {
-          maxOutputTokens: 8192,
-          temperature: 0.3,
-        },
-      }),
-    },
-  );
+  const { default: Anthropic } = await import(ANTHROPIC_SDK_URL);
+  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
 
-  const data = await res.json().catch(() => ({}));
-
-  if (!res.ok) {
-    throw new Error(data.error?.message || `Gemini API 오류 (${res.status})`);
+  let message;
+  try {
+    message = await client.beta.messages
+      .stream({
+        model: CLAUDE_MODEL,
+        max_tokens: 64000,
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        messages: [{ role: 'user', content: buildSummaryPrompt(transcript) }],
+      })
+      .finalMessage();
+  } catch (err) {
+    if (err instanceof Anthropic.AuthenticationError) {
+      throw new Error('Claude API 키가 올바르지 않습니다.');
+    }
+    if (err instanceof Anthropic.RateLimitError) {
+      throw new Error('요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.');
+    }
+    if (err instanceof Anthropic.APIError) {
+      throw new Error(`Claude API 오류 (${err.status ?? '연결 실패'}): ${err.message}`);
+    }
+    throw err;
   }
 
-  const summary = data.candidates?.[0]?.content?.parts
-    ?.map((part) => part.text || '')
+  if (message.stop_reason === 'refusal') {
+    throw new Error('Claude가 이 내용의 요약을 거절했습니다.');
+  }
+
+  const summary = message.content
+    .filter((block) => block.type === 'text')
+    .map((block) => block.text)
     .join('')
     .trim();
 
   if (!summary) {
-    throw new Error('Gemini 응답에서 요약을 찾을 수 없습니다.');
+    throw new Error('Claude 응답에서 요약을 찾을 수 없습니다.');
   }
 
   return summary;
@@ -523,7 +527,7 @@ function clearAll() {
   seconds = 0;
 
   el.transcript().innerHTML = '<p class="placeholder">녹음 시작 버튼을 눌러 회의를 시작하세요</p>';
-  el.summary().innerHTML = '<p class="placeholder">녹음 후 요약하기 버튼을 누르면 Gemini가 내용을 정리합니다</p>';
+  el.summary().innerHTML = '<p class="placeholder">녹음 후 요약하기 버튼을 누르면 Claude가 내용을 정리합니다</p>';
   el.charCount().textContent = '0자';
   el.timer().textContent = '00:00';
   el.summarizeBtn().disabled = true;
@@ -544,11 +548,11 @@ async function summarize() {
   btn.disabled = true;
 
   el.summary().innerHTML =
-    '<div class="loading-wrap"><div class="dots"><span></span><span></span><span></span></div>Gemini가 분석 중...</div>';
+    '<div class="loading-wrap"><div class="dots"><span></span><span></span><span></span></div>Claude가 분석 중...</div>';
   el.copyBtn().disabled = true;
 
   try {
-    el.summary().textContent = await requestGeminiSummary(text);
+    el.summary().textContent = await requestClaudeSummary(text);
     el.copyBtn().disabled = false;
   } catch (err) {
     console.error(err);

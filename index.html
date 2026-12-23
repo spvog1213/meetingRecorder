@@ -22,7 +22,7 @@
             회의 기록기
           </div>
           <div class="header-actions">
-            <button class="btn btn-ghost btn-key" id="apiKeyBtn" aria-label="Gemini API 키 설정" title="API 키 설정">
+            <button class="btn btn-ghost btn-key" id="apiKeyBtn" aria-label="Claude API 키 설정" title="API 키 설정">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7"/></svg>
             </button>
             <span class="badge" id="statusBadge">대기 중</span>
@@ -83,7 +83,7 @@
             </div>
           </div>
           <div class="summary-box" id="summaryBox" role="region" aria-label="AI 요약 결과" aria-live="polite">
-            <p class="placeholder">녹음 후 요약하기 버튼을 누르면 Gemini가 내용을 정리합니다</p>
+            <p class="placeholder">녹음 후 요약하기 버튼을 누르면 Claude가 내용을 정리합니다</p>
           </div>
         </section>
       </main>
@@ -92,14 +92,14 @@
     <div class="dialog-backdrop hidden" id="apiKeyDialog" role="dialog" aria-modal="true" aria-labelledby="apiKeyTitle">
       <div class="dialog">
         <div class="dialog-header">
-          <h2 id="apiKeyTitle" class="dialog-title">Gemini API 키</h2>
+          <h2 id="apiKeyTitle" class="dialog-title">Claude API 키</h2>
           <button class="btn btn-ghost" id="closeApiKeyDialogBtn" aria-label="닫기" title="닫기">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </div>
         <p class="dialog-copy">입력한 키는 이 브라우저의 localStorage에만 저장됩니다.</p>
         <label class="input-label" for="apiKeyInput">API 키</label>
-        <input class="key-input" id="apiKeyInput" type="password" autocomplete="off" placeholder="AIza..." />
+        <input class="key-input" id="apiKeyInput" type="password" autocomplete="off" placeholder="sk-ant-..." />
         <div class="dialog-actions">
           <button class="btn btn-ghost" id="clearApiKeyBtn">삭제</button>
           <button class="btn btn-summarize" id="saveApiKeyBtn">저장</button>
